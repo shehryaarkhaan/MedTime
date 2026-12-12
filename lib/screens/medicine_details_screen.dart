@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../models/sample_data.dart';
+import '../models/medicine.dart';
+import '../models/medicine_labels.dart';
 import '../router/app_router.dart';
+import '../services/medicine_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_text.dart';
@@ -19,15 +21,84 @@ class MedicineDetailsScreen extends StatelessWidget {
 
   final String? medicineId;
 
-  void _demo(BuildContext context, String message) {
-    ScaffoldMessenger.of(context)
+  void _show(ScaffoldMessengerState messenger, String message) {
+    messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _markTaken(BuildContext context, Medicine m) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final dose = await MedicineStore.instance.markNextDoseTaken(m.id);
+      _show(
+        messenger,
+        dose == null
+            ? 'No dose left to mark today'
+            : '${m.name} (${timeLabel(dose.at)}) marked as taken',
+      );
+    } catch (e) {
+      debugPrint('Mark taken failed: $e');
+      _show(messenger, 'Could not save. Please try again.');
+    }
+  }
+
+  Future<void> _delete(BuildContext context, Medicine m) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Delete ${m.name}?'),
+        content: const Text('Its dose history will also be deleted.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    // Leave first, so "Medicine not found" doesn't flash on screen.
+    goBack(context, AppRoutes.medicines);
+    try {
+      await MedicineStore.instance.delete(m.id);
+      _show(messenger, '${m.name} deleted');
+    } catch (e) {
+      debugPrint('Delete failed: $e');
+      _show(messenger, 'Could not delete. Please try again.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final m = medicineById(medicineId);
+    return ListenableBuilder(
+      listenable: MedicineStore.instance,
+      builder: (context, _) {
+        final m = MedicineStore.instance.byId(medicineId);
+
+        if (m == null) {
+          return PageScaffold(
+            topBar: AppTopBar.back(
+              context: context,
+              title: 'Medicine Details',
+              onBack: () => goBack(context, AppRoutes.medicines),
+            ),
+            children: const [Text('Medicine not found', style: AppText.sub)],
+          );
+        }
+
+        return _details(context, m);
+      },
+    );
+  }
+
+  Widget _details(BuildContext context, Medicine m) {
     final dateFmt = DateFormat('MMMM d, y');
 
     return PageScaffold(
@@ -37,7 +108,8 @@ class MedicineDetailsScreen extends StatelessWidget {
         onBack: () => goBack(context, AppRoutes.medicines),
         trailing: AppIconButton(
           icon: AppIcons.ellipsis,
-          onTap: () => _demo(context, 'More options – connect to your logic'),
+          tooltip: 'Delete medicine',
+          onTap: () => _delete(context, m),
         ),
       ),
       children: [
@@ -61,17 +133,21 @@ class MedicineDetailsScreen extends StatelessWidget {
                 style: AppText.h1.copyWith(fontSize: 24),
               ),
               const SizedBox(height: 7),
-              Text('${m.type} · ${m.category}', style: AppText.sub),
+              Text('${m.typeLabel} · ${m.categoryLabel}', style: AppText.sub),
               const SizedBox(height: 10),
               const StatusChip('Active reminder'),
             ],
           ),
         ),
         QuickGrid(
-          left: QuickCard(overline: 'DOSE', value: m.quantity, caption: m.unit),
+          left: QuickCard(
+            overline: 'DOSE',
+            value: m.quantityLabel,
+            caption: m.unitLabel,
+          ),
           right: QuickCard(
             overline: 'FREQUENCY',
-            value: m.frequency,
+            value: m.frequencyLabel,
             caption: m.frequencyHint,
           ),
         ),
@@ -79,23 +155,23 @@ class MedicineDetailsScreen extends StatelessWidget {
         AppCard(
           child: MedRow(
             icon: AppIcons.clock,
-            title: m.timeLabel,
-            subtitles: [m.instruction],
-            trailing: GestureDetector(
-              onTap: () => _demo(context, 'Edit reminder time'),
-              child: const Text('Edit', style: AppText.link),
-            ),
+            title: m.nextDoseLabel(DateTime.now()),
+            subtitles: [m.instruction.isEmpty ? m.dose : m.instruction],
           ),
         ),
         const SectionHeader('Schedule'),
         AppCard(
           child: Column(
             children: rowsWithoutLastDivider([
-              ListRow(title: 'Start date', subtitle: dateFmt.format(m.startDate)),
+              ListRow(
+                title: 'Start date',
+                subtitle: dateFmt.format(m.startDate),
+              ),
               ListRow(
                 title: 'End date',
-                subtitle:
-                    m.endDate == null ? 'No end date' : dateFmt.format(m.endDate!),
+                subtitle: m.endDate == null
+                    ? 'No end date'
+                    : dateFmt.format(m.endDate!),
               ),
               ListRow(
                 title: 'Notes',
@@ -104,13 +180,9 @@ class MedicineDetailsScreen extends StatelessWidget {
             ]),
           ),
         ),
-        PrimaryButton(
-          label: 'Edit Medicine',
-          onPressed: () => _demo(context, 'Edit medicine – connect to your logic'),
-        ),
         SecondaryButton(
           label: 'Mark as completed today',
-          onPressed: () => _demo(context, '${m.name} marked as taken'),
+          onPressed: () => _markTaken(context, m),
         ),
       ],
     );

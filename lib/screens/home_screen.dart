@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-import '../models/sample_data.dart';
+import '../models/medicine_labels.dart';
 import '../router/app_router.dart';
+import '../services/medicine_store.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_text.dart';
 import '../widgets/app_card.dart';
@@ -25,8 +26,19 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: MedicineStore.instance,
+      builder: (context, _) => _content(context),
+    );
+  }
+
+  Widget _content(BuildContext context) {
+    final store = MedicineStore.instance;
     final now = DateTime.now();
-    final upcoming = sampleMedicines.take(2).toList();
+    final doses = store.dosesOn(now);
+    final taken = doses.where((d) => d.taken).toList();
+    final pending =
+        doses.where((d) => d.log == null && !d.at.isBefore(now)).toList();
 
     return PageScaffold(
       topBar: AppTopBar(
@@ -50,25 +62,25 @@ class HomeScreen extends StatelessWidget {
         Text(_greeting(now.hour), style: AppText.h1),
         const SizedBox(height: 7),
         const Text('Stay on track with your health today.', style: AppText.sub),
-        const HeroCard(
+        HeroCard(
           eyebrow: "Today's progress",
-          title: "You're doing great!",
+          title: 'Your doses today',
           subtitle: 'Keep following your medicine plan.',
-          stat: '2',
-          statSuffix: '/5',
-          progress: 0.4,
-          pill: '2 doses completed',
+          stat: '${taken.length}',
+          statSuffix: '/${doses.length}',
+          progress: doses.isEmpty ? 0 : taken.length / doses.length,
+          pill: '${taken.length} of ${doses.length} taken',
         ),
-        const QuickGrid(
+        QuickGrid(
           left: QuickCard(
             icon: AppIcons.pill,
-            value: '5',
+            value: '${store.medicines.length}',
             caption: 'Active medicines',
           ),
           right: QuickCard(
             icon: AppIcons.clock,
-            value: '3',
-            caption: 'Upcoming reminders',
+            value: '${pending.length}',
+            caption: 'Upcoming today',
           ),
         ),
         SectionHeader(
@@ -76,28 +88,39 @@ class HomeScreen extends StatelessWidget {
           actionLabel: 'See all',
           onAction: () => context.go(AppRoutes.medicines),
         ),
-        for (final m in upcoming)
+        if (pending.isEmpty)
+          const Text('No more doses today', style: AppText.sub),
+        for (final d in pending.take(2))
           AppCard(
-            onTap: () => context.push(AppRoutes.medicineDetails(m.id)),
+            onTap: () =>
+                context.push(AppRoutes.medicineDetails(d.medicine.id)),
             child: MedRow(
-              icon: m.icon,
-              title: m.name,
-              subtitles: ['${m.dose} · ${m.instruction}'],
-              trailing: TimePill(m.timeLabel),
+              icon: d.medicine.icon,
+              title: d.medicine.name,
+              subtitles: [
+                [d.medicine.dose, d.medicine.instruction]
+                    .where((s) => s.isNotEmpty)
+                    .join(' · '),
+              ],
+              trailing: TimePill(timeLabel(d.at)),
             ),
           ),
-        const SectionHeader(
-          'Quick overview',
-          trailing: Text('Today', style: AppText.small),
-        ),
-        const AppCard(
-          child: MedRow(
-            icon: AppIcons.check,
-            title: 'Morning dose completed',
-            subtitles: ['Vitamin C · 08:00 AM'],
-            trailing: StatusChip('Taken', kind: StatusKind.done),
+        if (taken.isNotEmpty) ...[
+          const SectionHeader(
+            'Quick overview',
+            trailing: Text('Today', style: AppText.small),
           ),
-        ),
+          AppCard(
+            child: MedRow(
+              icon: AppIcons.check,
+              title: 'Latest dose taken',
+              subtitles: [
+                '${taken.last.medicine.name} · ${timeLabel(taken.last.at)}',
+              ],
+              trailing: const StatusChip('Taken', kind: StatusKind.done),
+            ),
+          ),
+        ],
       ],
     );
   }

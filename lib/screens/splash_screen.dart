@@ -59,8 +59,8 @@ class _SplashScreenState extends State<SplashScreen> {
                     child: const Icon(AppIcons.pill, size: 48, color: Colors.white),
                   ),
                   const SizedBox(height: 22),
-                  Text.rich(
-                    const TextSpan(
+                                    const Text.rich(
+                    TextSpan(
                       text: 'Med',
                       children: [
                         TextSpan(
@@ -69,7 +69,7 @@ class _SplashScreenState extends State<SplashScreen> {
                         ),
                       ],
                     ),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 34,
                       fontWeight: FontWeight.w700,
                       letterSpacing: -0.8,

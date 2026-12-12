@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../models/dose.dart';
 import '../models/medicine.dart';
-import '../models/sample_data.dart';
+import '../models/medicine_labels.dart';
+import '../services/medicine_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_text.dart';
@@ -32,16 +34,39 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   /// Monday → Sunday of the current week.
-  List<DateTime> get _week {
-    final monday = _today.subtract(Duration(days: _today.weekday - 1));
-    return List.generate(7, (i) => monday.add(Duration(days: i)));
-  }
+  List<DateTime> get _week => List.generate(
+        7,
+        (i) => DateTime(
+          _today.year,
+          _today.month,
+          _today.day - _today.weekday + 1 + i,
+        ),
+      );
 
   bool _isSameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: MedicineStore.instance,
+      builder: (context, _) => _content(),
+    );
+  }
+
+  Widget _content() {
+    final store = MedicineStore.instance;
+    final now = DateTime.now();
+
+    // Doses that have come due this week, plus any taken early.
+    final due = [
+      for (final day in _week)
+        ...store.dosesOn(day).where((d) => d.taken || !d.at.isAfter(now)),
+    ];
+    final taken = due.where((d) => d.taken).length;
+    final progress = due.isEmpty ? 0.0 : taken / due.length;
+    final selectedDoses = store.dosesOn(_selected);
+
     return PageScaffold(
       topBar: AppTopBar(
         title: const BrandTitle('Dose ', 'History'),
@@ -51,20 +76,20 @@ class _HistoryScreenState extends State<HistoryScreen> {
         const Text('Your progress', style: AppText.h1),
         const SizedBox(height: 7),
         const Text('Review your medicine-taking activity.', style: AppText.sub),
-        const HeroCard(
+        HeroCard(
           eyebrow: 'This week',
           eyebrowAbove: true,
-          title: 'Great consistency!',
-          subtitle: 'You took most of your doses.',
-          stat: '86',
+          title: 'Your week so far',
+          subtitle: '$taken of ${due.length} doses taken.',
+          stat: '${(progress * 100).round()}',
           statSuffix: '%',
-          progress: 0.86,
+          progress: progress,
         ),
         SectionHeader(
           DateFormat('MMMM y').format(_today),
-          trailing: Row(
+          trailing: const Row(
             mainAxisSize: MainAxisSize.min,
-            children: const [
+            children: [
               Text('This month', style: AppText.link),
               Icon(AppIcons.expandMore, size: 18, color: AppColors.primary),
             ],
@@ -86,15 +111,25 @@ class _HistoryScreenState extends State<HistoryScreen> {
             },
           ),
         ),
-        const SectionHeader("Today's activity"),
-        for (final log in sampleDoseLogs) _DoseLogCard(log: log),
+        SectionHeader(
+          _isSameDay(_selected, _today)
+              ? "Today's activity"
+              : DateFormat('EEEE, d MMMM').format(_selected),
+        ),
+        if (selectedDoses.isEmpty)
+          const Text('No doses on this day', style: AppText.sub),
+        for (final dose in selectedDoses) _DoseCard(dose: dose),
       ],
     );
   }
 }
 
 class _DayChip extends StatelessWidget {
-  const _DayChip({required this.date, required this.active, required this.onTap});
+  const _DayChip({
+    required this.date,
+    required this.active,
+    required this.onTap,
+  });
 
   final DateTime date;
   final bool active;
@@ -137,21 +172,29 @@ class _DayChip extends StatelessWidget {
   }
 }
 
-class _DoseLogCard extends StatelessWidget {
-  const _DoseLogCard({required this.log});
+class _DoseCard extends StatelessWidget {
+  const _DoseCard({required this.dose});
 
-  final DoseLog log;
+  final Dose dose;
 
   @override
   Widget build(BuildContext context) {
+    final (label, kind) = switch (dose.log?.status) {
+      DoseStatus.taken => ('Taken', StatusKind.done),
+      DoseStatus.skipped => ('Skipped', StatusKind.pending),
+      null when dose.at.isBefore(DateTime.now()) => (
+          'Not logged',
+          StatusKind.pending,
+        ),
+      null => ('Upcoming', StatusKind.pending),
+    };
+
     return AppCard(
       child: MedRow(
-        icon: log.icon,
-        title: log.medicine,
-        subtitles: ['${log.timeLabel} · ${log.dose}'],
-        trailing: log.taken
-            ? const StatusChip('Taken', kind: StatusKind.done)
-            : const StatusChip('Upcoming', kind: StatusKind.pending),
+        icon: dose.medicine.icon,
+        title: dose.medicine.name,
+        subtitles: ['${timeLabel(dose.at)} · ${dose.medicine.dose}'],
+        trailing: StatusChip(label, kind: kind),
       ),
     );
   }
