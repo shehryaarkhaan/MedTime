@@ -1,8 +1,8 @@
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../screens/add_medicine_screen.dart';
+import '../screens/edit_profile_screen.dart';
 import '../screens/history_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/main_shell.dart';
@@ -20,11 +20,13 @@ abstract final class AppRoutes {
   static const medicines = '/medicines';
   static const history = '/history';
   static const profile = '/profile';
+  static const editProfile = '/edit-profile';
   static const addMedicine = '/add-medicine';
   static const settings = '/settings';
   static const apiPractice = '/api-practice';
 
   static String medicineDetails(String id) => '/medicines/$id';
+  static String editMedicine(String id) => '/medicines/$id/edit';
 }
 
 // Page transition for bottom navigation tabs
@@ -79,6 +81,16 @@ final appRouter = GoRouter(
           },
         ),
 
+        // Edit medicine screen
+        GoRoute(
+          path: '/medicines/:id/edit',
+          builder: (context, state) {
+            return AddMedicineScreen(
+              medicineId: state.pathParameters['id'],
+            );
+          },
+        ),
+
         // History screen
         GoRoute(
           path: AppRoutes.history,
@@ -92,6 +104,14 @@ final appRouter = GoRouter(
           path: AppRoutes.profile,
           pageBuilder: (context, state) {
             return _tab(const ProfileScreen());
+          },
+        ),
+
+        // Edit profile screen
+        GoRoute(
+          path: AppRoutes.editProfile,
+          builder: (context, state) {
+            return const EditProfileScreen();
           },
         ),
 

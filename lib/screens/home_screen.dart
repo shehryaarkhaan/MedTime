@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../models/medicine_labels.dart';
 import '../router/app_router.dart';
 import '../services/medicine_store.dart';
+import '../services/settings_store.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_text.dart';
 import '../widgets/app_card.dart';
@@ -27,7 +28,10 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: MedicineStore.instance,
+      listenable: Listenable.merge([
+        MedicineStore.instance,
+        SettingsStore.instance,
+      ]),
       builder: (context, _) => _content(context),
     );
   }

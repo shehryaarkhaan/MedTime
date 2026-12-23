@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../router/app_router.dart';
+import '../services/profile_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_text.dart';
@@ -23,7 +24,15 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: ProfileStore.instance,
+      builder: (context, _) => _content(context),
+    );
+  }
+
+  Widget _content(BuildContext context) {
     const chevron = Icon(AppIcons.chevronRight, color: AppColors.muted);
+    final profile = ProfileStore.instance.profile;
 
     return PageScaffold(
       topBar: AppTopBar(
@@ -46,37 +55,55 @@ class ProfileScreen extends StatelessWidget {
                   color: AppColors.soft,
                   borderRadius: BorderRadius.circular(25),
                 ),
-                child: const Icon(AppIcons.user, size: 32, color: AppColors.primary),
+                child: const Icon(
+                  AppIcons.user,
+                  size: 32,
+                  color: AppColors.primary,
+                ),
               ),
               const SizedBox(height: 12),
-              Text('Your Name', style: AppText.h1.copyWith(fontSize: 23)),
+              Text(
+                profile.name.isEmpty ? 'Your Name' : profile.name,
+                style: AppText.h1.copyWith(fontSize: 23),
+              ),
               const SizedBox(height: 7),
-              const Text('Manage your personal information', style: AppText.sub),
+              const Text(
+                'Manage your personal information',
+                style: AppText.sub,
+              ),
             ],
           ),
         ),
         SectionHeader(
           'Personal information',
           actionLabel: 'Edit',
-          onAction: () => _demo(context, 'Edit profile – connect to your logic'),
+          onAction: () => context.push(AppRoutes.editProfile),
         ),
         AppCard(
           child: Column(
-            children: rowsWithoutLastDivider(const [
+            children: rowsWithoutLastDivider([
               ListRow(
                 icon: AppIcons.user,
                 title: 'Full name',
-                subtitle: 'Your Name',
+                subtitle: profile.name.isEmpty ? 'Add your name' : profile.name,
+                trailing: chevron,
+                onTap: () => context.push(AppRoutes.editProfile),
               ),
               ListRow(
                 icon: AppIcons.mail,
                 title: 'Email address',
-                subtitle: 'you@example.com',
+                subtitle:
+                    profile.email.isEmpty ? 'Add email address' : profile.email,
+                trailing: chevron,
+                onTap: () => context.push(AppRoutes.editProfile),
               ),
               ListRow(
                 icon: AppIcons.smartphone,
                 title: 'Phone number',
-                subtitle: 'Add phone number',
+                subtitle:
+                    profile.phone.isEmpty ? 'Add phone number' : profile.phone,
+                trailing: chevron,
+                onTap: () => context.push(AppRoutes.editProfile),
               ),
             ]),
           ),
@@ -109,7 +136,8 @@ class ProfileScreen extends StatelessWidget {
         ),
         SecondaryButton(
           label: 'Log out',
-          onPressed: () => _demo(context, 'Log out – connect to your auth logic'),
+          onPressed: () =>
+              _demo(context, 'Log out – connect to your auth logic'),
         ),
       ],
     );

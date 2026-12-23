@@ -5,6 +5,7 @@ import '../models/dose.dart';
 import '../models/medicine.dart';
 import '../models/medicine_labels.dart';
 import '../services/medicine_store.dart';
+import '../services/settings_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_text.dart';
@@ -22,26 +23,21 @@ class HistoryScreen extends StatefulWidget {
 }
 
 class _HistoryScreenState extends State<HistoryScreen> {
-  late final DateTime _today;
-  late DateTime _selected;
+  DateTime? _selected;
 
-  @override
-  void initState() {
-    super.initState();
+  DateTime get _today {
     final now = DateTime.now();
-    _today = DateTime(now.year, now.month, now.day);
-    _selected = _today;
+    return DateTime(now.year, now.month, now.day);
   }
 
-  /// Monday → Sunday of the current week.
-  List<DateTime> get _week => List.generate(
-        7,
-        (i) => DateTime(
-          _today.year,
-          _today.month,
-          _today.day - _today.weekday + 1 + i,
-        ),
-      );
+  /// Current week starting Monday or Sunday based on Settings.
+  List<DateTime> _weekFor(DateTime today, {required bool startOnSunday}) {
+    final offset = startOnSunday ? today.weekday % 7 : today.weekday - 1;
+    return List.generate(
+      7,
+      (i) => DateTime(today.year, today.month, today.day - offset + i),
+    );
+  }
 
   bool _isSameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
@@ -49,7 +45,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: MedicineStore.instance,
+      listenable: Listenable.merge([
+        MedicineStore.instance,
+        SettingsStore.instance,
+      ]),
       builder: (context, _) => _content(),
     );
   }
@@ -57,15 +56,23 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Widget _content() {
     final store = MedicineStore.instance;
     final now = DateTime.now();
+    final today = _today;
+    final week = _weekFor(
+      today,
+      startOnSunday: SettingsStore.instance.settings.startWeekOnSunday,
+    );
+    final selected = (_selected != null && week.any((d) => _isSameDay(d, _selected!)))
+        ? _selected!
+        : today;
 
     // Doses that have come due this week, plus any taken early.
     final due = [
-      for (final day in _week)
+      for (final day in week)
         ...store.dosesOn(day).where((d) => d.taken || !d.at.isAfter(now)),
     ];
     final taken = due.where((d) => d.taken).length;
     final progress = due.isEmpty ? 0.0 : taken / due.length;
-    final selectedDoses = store.dosesOn(_selected);
+    final selectedDoses = store.dosesOn(selected);
 
     return PageScaffold(
       topBar: AppTopBar(
@@ -86,7 +93,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           progress: progress,
         ),
         SectionHeader(
-          DateFormat('MMMM y').format(_today),
+          DateFormat('MMMM y').format(today),
           trailing: const Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -102,19 +109,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
             itemCount: 7,
             separatorBuilder: (_, __) => const SizedBox(width: 8),
             itemBuilder: (context, i) {
-              final d = _week[i];
+              final d = week[i];
               return _DayChip(
                 date: d,
-                active: _isSameDay(d, _selected),
+                active: _isSameDay(d, selected),
                 onTap: () => setState(() => _selected = d),
               );
             },
           ),
         ),
         SectionHeader(
-          _isSameDay(_selected, _today)
+          _isSameDay(selected, today)
               ? "Today's activity"
-              : DateFormat('EEEE, d MMMM').format(_selected),
+              : DateFormat('EEEE, d MMMM').format(selected),
         ),
         if (selectedDoses.isEmpty)
           const Text('No doses on this day', style: AppText.sub),

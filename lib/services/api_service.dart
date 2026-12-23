@@ -1,29 +1,24 @@
-
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class ApiService {
-
   // GET: Retrieve sample data
   static Future<Map<String, dynamic>> getPost() async {
     final url = Uri.parse(
       'https://jsonplaceholder.typicode.com/posts/1',
     );
 
+    final http.Response response;
     try {
-      final response = await http.get(url);
-
-      if (response.statusCode == 200) {
-        return jsonDecode(response.body)
-            as Map<String, dynamic>;
-      } else {
-        throw Exception(
-          'Unable to retrieve data: ${response.statusCode}',
-        );
-      }
+      response = await http.get(url);
     } catch (e) {
       throw Exception('GET request failed. Check your internet connection.');
     }
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body) as Map<String, dynamic>;
+    }
+    throw Exception('Unable to retrieve data: ${response.statusCode}');
   }
 
   // POST: Send sample data
@@ -32,8 +27,9 @@ class ApiService {
       'https://jsonplaceholder.typicode.com/posts',
     );
 
+    final http.Response response;
     try {
-      final response = await http.post(
+      response = await http.post(
         url,
         headers: {
           'Content-Type': 'application/json; charset=UTF-8',
@@ -44,17 +40,13 @@ class ApiService {
           'userId': 1,
         }),
       );
-
-      if (response.statusCode == 201) {
-        return jsonDecode(response.body)
-            as Map<String, dynamic>;
-      } else {
-        throw Exception(
-          'Unable to send data: ${response.statusCode}',
-        );
-      }
     } catch (e) {
       throw Exception('POST request failed. Check your internet connection.');
     }
+
+    if (response.statusCode == 201) {
+      return jsonDecode(response.body) as Map<String, dynamic>;
+    }
+    throw Exception('Unable to send data: ${response.statusCode}');
   }
 }

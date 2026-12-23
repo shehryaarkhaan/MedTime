@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart' show IconData;
 import 'package:intl/intl.dart';
 
+import '../services/settings_store.dart';
 import '../theme/app_icons.dart';
 import 'medicine.dart';
 
@@ -61,16 +62,21 @@ extension MedicineLabels on Medicine {
     return null;
   }
 
-  String nextDoseLabel(DateTime now) {
+  String nextDoseLabel(DateTime now, {bool? use24Hour}) {
     final next = nextDose(now);
     if (next == null) return 'No upcoming dose';
     final today = next.day == now.day &&
         next.month == now.month &&
         next.year == now.year;
-    return 'Next: ${DateFormat(today ? 'h:mm a' : 'EEE h:mm a').format(next)}';
+    final is24 = use24Hour ?? SettingsStore.instance.settings.use24Hour;
+    final timePattern = is24 ? 'HH:mm' : 'h:mm a';
+    return 'Next: ${DateFormat(today ? timePattern : 'EEE $timePattern').format(next)}';
   }
 }
 
-String timeLabel(DateTime at) => DateFormat('hh:mm a').format(at);
+String timeLabel(DateTime at, {bool? use24Hour}) {
+  final is24 = use24Hour ?? SettingsStore.instance.settings.use24Hour;
+  return DateFormat(is24 ? 'HH:mm' : 'hh:mm a').format(at);
+}
 
 String _capitalize(String s) => '${s[0].toUpperCase()}${s.substring(1)}';

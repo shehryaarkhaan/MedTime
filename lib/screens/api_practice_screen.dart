@@ -24,19 +24,23 @@ class _ApiPracticeScreenState
 
     try {
       final data = await ApiService.getPost();
+      if (!mounted) return;
 
       setState(() {
         result = 'GET SUCCESS\n\n'
             'Title: ${data['title']}';
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         result = 'GET ERROR\n\n$e';
       });
     } finally {
-      setState(() {
-        isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
     }
   }
 
@@ -48,19 +52,23 @@ class _ApiPracticeScreenState
 
     try {
       final data = await ApiService.createPost();
+      if (!mounted) return;
 
       setState(() {
         result = 'POST SUCCESS\n\n'
             'Created ID: ${data['id']}';
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         result = 'POST ERROR\n\n$e';
       });
     } finally {
-      setState(() {
-        isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
     }
   }
 

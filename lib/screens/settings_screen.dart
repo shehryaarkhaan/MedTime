@@ -2,7 +2,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../models/app_settings.dart';
 import '../router/app_router.dart';
+import '../services/settings_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_text.dart';
@@ -20,19 +22,53 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  bool _reminders = true;
-  bool _sound = true;
-  bool _vibration = true;
-  String _timeFormat = '12-hour';
-  String _firstDay = 'Monday';
+  late bool _reminders;
+  late bool _sound;
+  late bool _vibration;
+  late String _timeFormat;
+  late String _firstDay;
+  bool _saving = false;
 
-  void _save() {
-    // TODO: persist with shared_preferences / your settings repository.
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Settings saved')),
+  @override
+  void initState() {
+    super.initState();
+    final s = SettingsStore.instance.settings;
+    _reminders = s.remindersEnabled;
+    _sound = s.soundEnabled;
+    _vibration = s.vibrationEnabled;
+    _timeFormat = s.timeFormat;
+    _firstDay = s.firstDayOfWeek;
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _saving = true);
+    try {
+      await SettingsStore.instance.save(
+        AppSettings(
+          remindersEnabled: _reminders,
+          soundEnabled: _sound,
+          vibrationEnabled: _vibration,
+          timeFormat: _timeFormat,
+          firstDayOfWeek: _firstDay,
+        ),
       );
+      if (!mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Settings saved')));
+    } catch (e) {
+      debugPrint('Settings save failed: $e');
+      if (!mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Could not save settings. Try again.')),
+        );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
@@ -116,8 +152,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
         // Save settings button
         PrimaryButton(
-          label: 'Save Settings',
-          onPressed: _save,
+          label: _saving ? 'Saving...' : 'Save Settings',
+          onPressed: _saving ? null : _save,
         ),
 
         // API practice section

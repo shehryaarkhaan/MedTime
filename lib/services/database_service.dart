@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../models/app_settings.dart';
 import '../models/medicine.dart';
 import '../models/sample_data.dart';
+import '../models/user_profile.dart';
 
 /// All SQLite access for the app lives here.
 class DatabaseService {
@@ -17,9 +19,11 @@ class DatabaseService {
   Future<Database> _open() async {
     return openDatabase(
       join(await getDatabasesPath(), 'medtime.db'),
-      version: 1,
+      version: 3,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: _create,
+      onUpgrade: _upgrade,
+      onOpen: _ensureExtraTables,
     );
   }
 
@@ -49,11 +53,49 @@ class DatabaseService {
         PRIMARY KEY (medicineId, scheduledAt)
       )
     ''');
+    await _ensureExtraTables(db);
 
     // Demo medicines, added only when the database is first created.
     for (final m in sampleMedicines) {
       await db.insert('medicines', _toRow(m));
     }
+  }
+
+  /// Keeps the data of phones that already have older versions.
+  Future<void> _upgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) await _createProfileTable(db);
+    if (oldVersion < 3) await _createSettingsTable(db);
+  }
+
+  Future<void> _ensureExtraTables(Database db) async {
+    await _createProfileTable(db);
+    await _createSettingsTable(db);
+  }
+
+  /// One row only: the profile of the person using this phone.
+  Future<void> _createProfileTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS profile (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        name TEXT NOT NULL,
+        email TEXT NOT NULL,
+        phone TEXT NOT NULL
+      )
+    ''');
+  }
+
+  /// One row only: user preferences for this phone.
+  Future<void> _createSettingsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS settings (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        remindersEnabled INTEGER NOT NULL,
+        soundEnabled INTEGER NOT NULL,
+        vibrationEnabled INTEGER NOT NULL,
+        timeFormat TEXT NOT NULL,
+        firstDayOfWeek TEXT NOT NULL
+      )
+    ''');
   }
 
   Map<String, Object?> _toRow(Medicine m) => {
@@ -103,6 +145,38 @@ class DatabaseService {
     await db.insert(
       'dose_logs',
       log.toJson(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  /// An empty profile if none has been saved yet.
+  Future<UserProfile> getProfile() async {
+    final db = await _database;
+    final rows = await db.query('profile', where: 'id = 1');
+    return rows.isEmpty ? const UserProfile() : UserProfile.fromJson(rows.first);
+  }
+
+  Future<void> saveProfile(UserProfile profile) async {
+    final db = await _database;
+    await db.insert(
+      'profile',
+      {'id': 1, ...profile.toJson()},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  /// Default settings if none have been saved yet.
+  Future<AppSettings> getSettings() async {
+    final db = await _database;
+    final rows = await db.query('settings', where: 'id = 1');
+    return rows.isEmpty ? const AppSettings() : AppSettings.fromJson(rows.first);
+  }
+
+  Future<void> saveSettings(AppSettings settings) async {
+    final db = await _database;
+    await db.insert(
+      'settings',
+      {'id': 1, ...settings.toJson()},
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }

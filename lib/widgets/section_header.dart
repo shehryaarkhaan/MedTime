@@ -24,15 +24,28 @@ class SectionHeader extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(title, style: AppText.h2),
-          if (trailing != null)
-            trailing!
-          else if (actionLabel != null)
+          Expanded(
+            child: Text(
+              title,
+              style: AppText.h2,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (trailing != null) ...[
+            const SizedBox(width: 8),
+            trailing!,
+          ] else if (actionLabel != null) ...[
+            const SizedBox(width: 8),
             GestureDetector(
               onTap: onAction,
               behavior: HitTestBehavior.opaque,
-              child: Text(actionLabel!, style: AppText.link),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                child: Text(actionLabel!, style: AppText.link),
+              ),
             ),
+          ],
         ],
       ),
     );

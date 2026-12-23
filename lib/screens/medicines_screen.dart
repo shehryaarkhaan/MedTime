@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../models/medicine_labels.dart';
 import '../router/app_router.dart';
 import '../services/medicine_store.dart';
+import '../services/settings_store.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_text.dart';
 import '../widgets/app_card.dart';
@@ -21,16 +22,24 @@ class MedicinesScreen extends StatefulWidget {
 
 class _MedicinesScreenState extends State<MedicinesScreen> {
   String _query = '';
+  bool _sortAscending = true;
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: MedicineStore.instance,
+      listenable: Listenable.merge([
+        MedicineStore.instance,
+        SettingsStore.instance,
+      ]),
       builder: (context, _) {
         final now = DateTime.now();
         final items = MedicineStore.instance.medicines
             .where((m) => m.name.toLowerCase().contains(_query.toLowerCase()))
-            .toList();
+            .toList()
+          ..sort((a, b) {
+            final cmp = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+            return _sortAscending ? cmp : -cmp;
+          });
 
         return PageScaffold(
           topBar: AppTopBar(
@@ -61,7 +70,8 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
             ),
             SectionHeader(
               'Active · ${items.length}',
-              trailing: const Text('Sort', style: AppText.link),
+              actionLabel: _sortAscending ? 'Sort A–Z' : 'Sort Z–A',
+              onAction: () => setState(() => _sortAscending = !_sortAscending),
             ),
             if (items.isEmpty)
               const Padding(

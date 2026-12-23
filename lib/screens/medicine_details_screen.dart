@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../models/medicine.dart';
 import '../models/medicine_labels.dart';
 import '../router/app_router.dart';
 import '../services/medicine_store.dart';
+import '../services/settings_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_text.dart';
@@ -64,10 +66,9 @@ class MedicineDetailsScreen extends StatelessWidget {
     );
     if (confirmed != true || !context.mounted) return;
 
-    // Leave first, so "Medicine not found" doesn't flash on screen.
-    goBack(context, AppRoutes.medicines);
     try {
       await MedicineStore.instance.delete(m.id);
+      if (context.mounted) goBack(context, AppRoutes.medicines);
       _show(messenger, '${m.name} deleted');
     } catch (e) {
       debugPrint('Delete failed: $e');
@@ -78,7 +79,10 @@ class MedicineDetailsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: MedicineStore.instance,
+      listenable: Listenable.merge([
+        MedicineStore.instance,
+        SettingsStore.instance,
+      ]),
       builder: (context, _) {
         final m = MedicineStore.instance.byId(medicineId);
 
@@ -183,6 +187,10 @@ class MedicineDetailsScreen extends StatelessWidget {
         SecondaryButton(
           label: 'Mark as completed today',
           onPressed: () => _markTaken(context, m),
+        ),
+        SecondaryButton(
+          label: 'Edit medicine',
+          onPressed: () => context.push(AppRoutes.editMedicine(m.id)),
         ),
       ],
     );
